@@ -1,0 +1,49 @@
+
+services:
+  ai-python:
+    build:
+      context: ./ai-python
+    container_name: karyomi-ai
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    ports:
+      - "8001:8001"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  voice-node:
+    build:
+      context: ./voice-node
+    container_name: karyomi-voice
+    environment:
+      PORT: 3001
+      AI_SERVICE_URL: http://ai-python:8001
+      LARAVEL_API_URL: http://localhost:8000/api
+    ports:
+      - "3001:3001"
+    depends_on:
+      ai-python:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_VOICE_GATEWAY_URL: http://localhost:3001
+        VITE_LARAVEL_API_URL: http://localhost:8000/api
+    container_name: karyomi-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - voice-node
+    restart: unless-stopped
